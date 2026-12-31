@@ -1356,6 +1356,13 @@ inline static void set_ret(const cs_insn *insn, RZ_BORROW RzAnalysisOp *op) {
 #endif
 }
 
+static void set_adr_op(RzAnalysisOp *op, int pcdelta, ut32 offset) {
+	op->cycles = 2;
+	op->type = RZ_ANALYSIS_OP_TYPE_LEA;
+	op->ptr = ((op->addr & ~3ULL) + pcdelta + offset) & UT32_MAX;
+	op->refptr = 1;
+}
+
 static void anop32(RzAnalysis *a, csh handle, RzAnalysisOp *op, cs_insn *insn, bool thumb, const ut8 *buf, int len) {
 	AnalysisArmCSContext *ctx = (AnalysisArmCSContext *)a->plugin_data;
 	const ut64 addr = op->addr;
@@ -1502,6 +1509,11 @@ jmp $$ + 4 + ( [delta] * 2 )
 		}
 		break;
 	case ARM_INS_SUB:
+		if (thumb && ISPCRELIMM()) {
+			// alias for adr
+			set_adr_op(op, pcdelta, -IMM(2));
+			break;
+		}
 		if (ISREG(0) && REGID(0) == ARM_REG_SP) {
 			op->stackop = RZ_ANALYSIS_STACK_INC;
 			if (ISIMM(1)) {
@@ -1521,6 +1533,11 @@ jmp $$ + 4 + ( [delta] * 2 )
 		op->type = RZ_ANALYSIS_OP_TYPE_SUB;
 		break;
 	case ARM_INS_ADD:
+		if (thumb && ISPCRELIMM()) {
+			// alias for adr
+			set_adr_op(op, pcdelta, IMM(2));
+			break;
+		}
 		if (ISREG(0) && REGID(0) == ARM_REG_SP) {
 			op->stackop = RZ_ANALYSIS_STACK_INC;
 			if (ISIMM(1)) {
@@ -1876,11 +1893,7 @@ jmp $$ + 4 + ( [delta] * 2 )
 		}
 		break;
 	case ARM_INS_ADR:
-		op->cycles = 2;
-		op->type = RZ_ANALYSIS_OP_TYPE_LEA;
-		// Set the pointer address and align it
-		op->ptr = IMM(1) + addr + 4 - (addr % 4);
-		op->refptr = 1;
+		set_adr_op(op, pcdelta, IMM(1));
 		break;
 	case ARM_INS_UXTAB:
 	case ARM_INS_UXTAB16:

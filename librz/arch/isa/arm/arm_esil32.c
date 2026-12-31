@@ -199,6 +199,14 @@ static const char *arg(RzAnalysis *a, csh *handle, cs_insn *insn, char *buf, int
 #define MATH32_NEG(opchar) arm32math(a, op, addr, buf, len, handle, insn, pcdelta, str, opchar, 1)
 #define MATH32AS(opchar)   arm32mathaddsub(a, op, addr, buf, len, handle, insn, pcdelta, str, opchar)
 
+/**
+ * adr is relative to the pc aligned to 4 bytes, the offset itself can be unaligned.
+ */
+static void arm32adr(RzAnalysisOp *op, int pcdelta, const char *dest, ut32 offset) {
+	rz_strbuf_appendf(&op->esil, "0xfffffffc,%d,$$,+,&,%" PFMT32u ",+,0xffffffff,&,%s,=",
+		pcdelta, offset, dest);
+}
+
 static void arm32math(RzAnalysis *a, RzAnalysisOp *op, ut64 addr, const ut8 *buf, int len, csh *handle, cs_insn *insn, int pcdelta, char (*str)[32], const char *opchar, int negate) {
 	const char *dest = ARG(0);
 	const char *op1;
@@ -335,6 +343,11 @@ RZ_IPI int rz_arm_cs_analysis_op_32_esil(RzAnalysis *a, RzAnalysisOp *op, ut64 a
 		break;
 	case ARM_INS_ADDW:
 	case ARM_INS_ADD:
+		if (thumb && ISPCRELIMM()) {
+			// alias for adr
+			arm32adr(op, pcdelta, REG(0), IMM(2));
+			break;
+		}
 		MATH32("+");
 		break;
 	case ARM_INS_ADC:
@@ -350,6 +363,11 @@ RZ_IPI int rz_arm_cs_analysis_op_32_esil(RzAnalysis *a, RzAnalysisOp *op, ut64 a
 		break;
 	case ARM_INS_SUBW:
 	case ARM_INS_SUB:
+		if (thumb && ISPCRELIMM()) {
+			// alias for adr
+			arm32adr(op, pcdelta, REG(0), -IMM(2));
+			break;
+		}
 		MATH32("-");
 		break;
 	case ARM_INS_SBC:
@@ -541,8 +559,7 @@ RZ_IPI int rz_arm_cs_analysis_op_32_esil(RzAnalysis *a, RzAnalysisOp *op, ut64 a
 		rz_strbuf_appendf(&op->esil, "16,%s,<<,%s,|=", ARG(1), REG(0));
 		break;
 	case ARM_INS_ADR:
-		rz_strbuf_appendf(&op->esil, "%d,$$,+,%s,+,0xfffffffc,&,%s,=",
-			pcdelta, ARG(1), REG(0));
+		arm32adr(op, pcdelta, REG(0), IMM(1));
 		break;
 	case ARM_INS_MOV:
 	case ARM_INS_VMOV:

@@ -29,6 +29,7 @@
 #define MEMDISP(x)       (ISMEMINDEXSUB(x) ? -insn->detail->arm.operands[x].mem.disp : insn->detail->arm.operands[x].mem.disp)
 #define MEMDISP_BV(x)    (HASMEMINDEX(x) ? REG_VAL(insn->detail->arm.operands[x].mem.index) : U32(MEMDISP(x)))
 #define ISIMM(x)         (insn->detail->arm.operands[x].type == ARM_OP_IMM || insn->detail->arm.operands[x].type == ARM_OP_FP)
+#define ISPCRELIMM()     (OPCOUNT() == 3 && ISREG(1) && REGID(1) == ARM_REG_PC && ISIMM(2))
 #define ISREG(x)         (insn->detail->arm.operands[x].type == ARM_OP_REG)
 #if CS_NEXT_VERSION >= 6
 #define ISPSRFLAGS(x) (insn->detail->arm.operands[x].type == ARM_OP_CPSR || insn->detail->arm.operands[x].type == ARM_OP_SPSR)

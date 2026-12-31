@@ -166,6 +166,42 @@ mov r0, r0
 EOF
 RUN
 
+NAME=thumb adr.w at address not aligned to 4
+FILE=malloc://0x2000
+ARGS=-a arm -b 16
+CMDS=<<EOF
+s 0x1002
+aei
+aeim
+# adr.w sb, 0x7c
+wx 0ff27c09
+ao 1~^ptr
+aeip
+aes
+ar r9
+# adr.w sb, 0x7d
+wx 0ff27d09
+ao 1~^ptr
+aeip
+aes
+ar r9
+# adr.w sb, -0x7c
+wx aff27c09
+ao 1~^ptr
+aeip
+aes
+ar r9
+EOF
+EXPECT=<<EOF
+ptr: 0x00001080
+r9 = 0x00001080
+ptr: 0x00001081
+r9 = 0x00001081
+ptr: 0x00000f88
+r9 = 0x00000f88
+EOF
+RUN
+
 NAME=thumb adr pc-rel analysis with newline
 FILE=malloc://32
 CMDS=<<EOF
